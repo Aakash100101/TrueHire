@@ -1,0 +1,1 @@
+# TruHire schemas package
