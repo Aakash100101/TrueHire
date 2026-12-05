@@ -2,168 +2,146 @@
 
 > **Trust Beyond the Application.**
 
-An AI-powered recruitment integrity platform that analyzes potential AI-generated resume and cover-letter content and detects suspicious automated job applications.
+An explainable, privacy-first recruitment integrity platform that analyzes candidate resumes and cover letters in memory, evaluates lightweight behavioral submission signals, and equips human recruiters with transparent decision support.
 
 ---
 
-## 1. Product Identity
+## Responsible AI & Privacy Philosophy
 
-- **Official Name:** TruHire
-- **Tagline:** Trust Beyond the Application.
-- **Brand Personality:** Premium, trustworthy, intelligent, modern, and professional.
-- **Visual Palette:** Dark navy (`#070b14`), electric blue (`#0ea5e9`, `#2563eb`), slate typography, and subtle cyan accents.
-- **Responsible Detection Philosophy:**
-  > AI-content scores are estimates, not definitive proof of authorship. Generic phrases and sentence-length variation are imperfect indicators. Bot signals can also produce false positives. TruHire provides transparent, explainable evidence to support human recruiter review and never automatically rejects candidates based on algorithmic scores alone.
+- **No Arbitrary AI Percentages:** TruHire surfaces deterministic, explainable linguistic and behavioral observations—never opaque black-box "AI probability %" scores.
+- **Human-in-the-Loop Decisions:** Indicators are informational context only and **never** proof of AI authorship or candidate dishonesty. Automated rejections are strictly prohibited.
+- **Zero Raw Document Retention:** Resumes (PDF/DOCX) and cover letters are parsed strictly in memory. Uploaded file bytes and extracted document text are **never** written to disk or stored in the database.
+- **PII Redaction:** Email addresses and phone numbers are scrubbed (`[EMAIL REDACTED]`, `[PHONE REDACTED]`) from extracted text previews and linguistic evidence snippets.
 
 ---
 
-## 2. Technology Stack
+## Implemented Features (Phases 1–2E)
 
-### Frontend
-- **Framework:** React 19 with Vite
-- **Styling:** Tailwind CSS with custom Dark Navy & Electric Blue theme
-- **Icons:** Lucide React
-- **Analytics:** Recharts
-
-### Backend
-- **Framework:** Python 3.13+ with FastAPI & Uvicorn
-- **Data Validation:** Pydantic v2 & Pydantic-Settings
-- **Test Suite:** Pytest & HTTPX TestClient
-
-### Persistence Decision
-- **Development & Verification:** SQLite via local file (`truhire.db`) provides an immediate, zero-friction, self-contained development workflow without requiring external Docker containers or database daemon services.
-- **Production Architecture:** Structured with ORM-compatible models (SQLAlchemy / SQLModel) configured via `DATABASE_URL` for direct migration to PostgreSQL in production environments.
-- **Bot Rate Limiting Cache:** In-memory sliding-window bucket with bounded key TTL for fast, non-blocking bot request rate tracking.
+1. **In-Memory Resume & Cover Letter Parsing (`Phase 2A`)**
+   - Extracts text from `.pdf` (`pdfplumber`) and `.docx` (`python-docx`) uploads in memory with magic-byte validation and 5 MB size limits.
+2. **Deterministic NLP Writing Pattern Analyzer (`Phase 2B`)**
+   - Independently evaluates resume and optional cover-letter text using Python's standard library (`re`, `math`, `statistics`, `collections`).
+   - Computes 5 explainable indicators: **Sentence Rhythm & Structural Uniformity** (mean, SD, CV), **Lexical Diversity** (TTR, Root-TTR), **Phrase/Opening & Transition Repetition**, **N-Gram Frequency Analysis** (filtered unigrams/bigrams/trigrams), and **Configurable Formulaic Expression Detection** (with a 40-word / 3-sentence minimum text guardrail).
+3. **Explainable Behavioral Bot Detection (`Phase 2C`)**
+   - Evaluates an accessible off-screen honeypot trap (`website`, `tabIndex={-1}`, `aria-hidden="true"`), form completion timing (`elapsed_ms`), and numeric-only interaction telemetry (`focus_count`, `keystroke_count`, `paste_count`, `pointer_or_keyboard_activity`) without logging typed characters or blocking submissions.
+4. **Privacy-First Database Persistence (`Phase 2D`)**
+   - SQLAlchemy 2.0+ ORM (`applications` table) supporting SQLite for local development (`sqlite:///./truhire.db`) and PostgreSQL in production via `DATABASE_URL`.
+   - Persists safe candidate metadata, indexed observation/status keys, and structured JSON analysis insights—never raw resume/cover-letter text or file bytes.
+5. **Interactive Recruiter Review Dashboard (`Phase 2E`)**
+   - Live KPI summary cards, dark-themed Recharts observation distributions, multi-criteria filtering (`review_status`, `writing_observation`, `behavioral_observation`), a candidate detail inspection modal, and a human review status & notes workflow (`pending_review`, `reviewed`, `shortlisted`, `archived`).
 
 ---
 
-## 3. Project Structure
+## Technology Stack
+
+- **Frontend:** React 19, Vite 8, Tailwind CSS, Lucide React, Recharts, Oxlint
+- **Backend:** Python 3.13+, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2.0+, `pdfplumber`, `python-docx`
+- **Testing:** Pytest (`45` tests across 5 modules using isolated in-memory SQLite + `StaticPool`)
+
+---
+
+## Project Structure
 
 ```text
 truhire/
 ├── backend/
 │   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py              # FastAPI application, CORS, lifespan, / and /health
+│   │   ├── main.py                        # FastAPI app factory, CORS, lifespan init_db(), /, /health
 │   │   ├── core/
-│   │   │   ├── __init__.py
-│   │   │   └── config.py        # Pydantic BaseSettings & environment configs
-│   │   └── api/
-│   │       ├── __init__.py
-│   │       └── v1/
-│   │           ├── __init__.py
-│   │           └── router.py    # Versioned API routes (/api/v1)
+│   │   │   └── config.py                  # Pydantic BaseSettings, DATABASE_URL, environment-aware docs
+│   │   ├── db/
+│   │   │   └── database.py                # SQLAlchemy 2.0 engine, SessionLocal, Base, init_db, get_db
+│   │   ├── models/
+│   │   │   └── application.py             # ApplicationRecord ORM model (metadata + analysis JSON only)
+│   │   ├── schemas/
+│   │   │   └── application.py             # Pydantic request/response schemas & ReviewStatus literals
+│   │   ├── services/
+│   │   │   ├── document_parser.py         # In-memory PDF/DOCX extraction & magic-byte validation
+│   │   │   ├── writing_analyzer.py        # Deterministic explainable linguistic pattern analyzer
+│   │   │   └── behavioral_analyzer.py     # Honeypot, timing & numeric telemetry analyzer
+│   │   └── api/v1/
+│   │       ├── router.py                  # /api/v1 router & /api/v1/status module readiness
+│   │       └── applications.py            # Submit, list/filter, detail & recruiter review endpoints
 │   ├── tests/
-│   │   ├── __init__.py
-│   │   └── test_health.py       # Automated test suite for health & metadata endpoints
-│   ├── requirements.txt         # Backend Python dependencies
-│   ├── .env.example             # Backend environment template
-│   └── venv/                    # Python virtual environment (ignored by git)
+│   │   ├── conftest.py                    # Isolated in-memory SQLite (StaticPool) test fixture
+│   │   ├── test_applications.py           # Intake validation, parsing & PII redaction tests (14)
+│   │   ├── test_behavioral_analyzer.py    # Behavioral telemetry & honeypot tests (8)
+│   │   ├── test_health.py                 # Health, status & docs security tests (7)
+│   │   ├── test_persistence.py            # DB persistence, filtering, detail & review tests (5)
+│   │   └── test_writing_analyzer.py       # Linguistic analyzer & API integration tests (11)
+│   ├── requirements.txt
+│   └── .env.example
 ├── frontend/
 │   ├── src/
-│   │   ├── App.jsx              # Main React view with reactive health state
-│   │   ├── main.jsx             # React entrypoint
-│   │   ├── index.css            # Tailwind directives and custom glassmorphism styles
-│   │   ├── components/
-│   │   │   ├── Navbar.jsx       # Header with live health probe indicator
-│   │   │   ├── HeroSection.jsx  # Hero presentation & integrity engine preview
-│   │   │   ├── HealthStatusBadge.jsx # Dynamic loading, success, and error states
-│   │   │   ├── FeatureGrid.jsx  # 6 core TruHire integrity pillars
-│   │   │   ├── ArchitectureSection.jsx # System architecture breakdown
-│   │   │   └── Footer.jsx       # Responsible detection disclaimer & links
-│   │   └── services/
-│   │       └── api.js           # Centralized API service using VITE_API_BASE_URL
-│   ├── tailwind.config.js       # Custom colors, glows, and typography
-│   ├── postcss.config.js        # PostCSS configuration
-│   ├── vite.config.js           # Vite configuration
-│   ├── package.json             # Frontend dependencies
-│   ├── .env.example             # Frontend environment template
-│   └── .env                     # Local frontend environment config
-├── .gitignore                   # Multi-tier gitignore (Python, Node, DB, uploads)
-├── .env.example                 # Root environment template
-└── README.md                    # Project documentation
+│   │   ├── App.jsx                        # Root app with landing/dashboard view switching & health probe
+│   │   ├── index.css                      # Tailwind directives, smooth scroll & dark navy glass styles
+│   │   ├── services/
+│   │   │   └── api.js                     # Centralized FastAPI client helpers
+│   │   └── components/
+│   │       ├── Navbar.jsx                 # Sticky header, view toggle & live system health pill
+│   │       ├── HeroSection.jsx            # Full-viewport hero & unified "See How TruHire Works" demo
+│   │       ├── ApplicationForm.jsx        # Candidate intake, honeypot, telemetry & live analysis view
+│   │       ├── RecruiterDashboard.jsx     # Live KPIs, Recharts distributions, filters & review modal
+│   │       ├── FeatureGrid.jsx            # Platform capabilities & live status matrix
+│   │       ├── TrustPrivacySection.jsx    # Ethical AI & privacy commitments
+│   │       ├── ArchitectureSection.jsx    # 3-tier system architecture overview
+│   │       └── Footer.jsx                 # Branding & responsible detection notice
+│   ├── package.json
+│   ├── tailwind.config.js
+│   ├── vite.config.js
+│   └── .env.example
+├── .env.example
+├── .gitignore
+├── pytest.ini
+└── README.md
 ```
 
 ---
 
-## 4. Windows PowerShell Setup & Run Instructions
+## API Endpoints Reference
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/` | Root service identity and metadata (`docs_url` omitted in production) |
+| `GET` | `/health` | Service readiness, uptime, environment, and database connectivity probe |
+| `GET` | `/api/v1/status` | API v1 capability status across all active platform modules |
+| `POST` | `/api/v1/applications/submit` | Validates multipart form + PDF/DOCX, runs in-memory writing & behavioral analysis, persists metadata, returns `201` |
+| `GET` | `/api/v1/applications` | Paginated (`limit`, `offset`) list sorted newest first; supports `writing_observation`, `behavioral_observation`, `review_status` filters |
+| `GET` | `/api/v1/applications/{application_id}` | Full stored metadata and deserialized writing & behavioral analysis (`404` if missing) |
+| `PATCH` | `/api/v1/applications/{application_id}/review` | Updates human recruiter `review_status` (`pending_review`, `reviewed`, `shortlisted`, `archived`) and optional `recruiter_notes` |
+
+---
+
+## Windows PowerShell Setup, Run & Verification
 
 ### Prerequisites
-- Python 3.10+ (Verified on Python 3.13.3)
-- Node.js 18+ (Verified on Node.js v22.19.0 & npm 10.9.3)
+- Python 3.10+ (verified on Python 3.13.3)
+- Node.js 18+ (verified on Node.js v22.19.0)
 
----
-
-### Step 1: Backend Setup & Execution
-
-Open a Windows PowerShell terminal in the repository root:
-
+### 1. Backend Setup & Run
 ```powershell
-# 1. Navigate to backend directory
-cd backend
-
-# 2. Activate Python virtual environment (already created in backend/venv)
+cd C:\Users\Aakash\Desktop\truhire\backend
+python -m venv venv
 .\venv\Scripts\Activate.ps1
-
-# 3. (Optional) Re-install or verify requirements
 pip install -r requirements.txt
-
-# 4. Run automated test suite (configured via pytest.ini)
-pytest -v
-
-# 5. Start the FastAPI development server
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --port 8000
 ```
 
-The backend server will start on:
-- API Root: `http://localhost:8000/`
-- Health Probe: `http://localhost:8000/health`
-- Interactive OpenAPI Docs: `http://localhost:8000/docs`
-- Versioned Router: `http://localhost:8000/api/v1/status`
-
----
-
-### Step 2: Frontend Setup & Execution
-
-Open a second Windows PowerShell terminal in the repository root:
-
+### 2. Frontend Setup & Run
 ```powershell
-# 1. Navigate to frontend directory
-cd frontend
-
-# 2. (Optional) Install dependencies if cloning fresh
+cd C:\Users\Aakash\Desktop\truhire\frontend
 npm install
-
-# 3. Start the Vite development server
 npm run dev
 ```
+Open `http://localhost:5173` in your browser.
 
-The frontend will start at:
-- Web Application: `http://localhost:5173/`
+### 3. Verification Commands
+```powershell
+# Backend test suite (45/45 tests in isolated in-memory SQLite)
+cd C:\Users\Aakash\Desktop\truhire
+.\backend\venv\Scripts\pytest
 
-The frontend immediately connects to `http://localhost:8000/health` and displays the real-time operational status, roundtrip latency, service version, and uptime metrics.
-
----
-
-## 5. Phase 1 Verification Results
-
-| Component | Target | Status | Actual Result |
-| :--- | :--- | :--- | :--- |
-| **Backend Root Endpoint** | `GET /` | `PASSED` | Returns TruHire identity, tagline, status, and API routes |
-| **Backend Health Endpoint** | `GET /health` | `PASSED` | Returns healthy status, uptime, service name, and timestamp |
-| **API v1 Router** | `GET /api/v1/status` | `PASSED` | Returns modular engine capabilities |
-| **Backend Unit Tests** | `pytest -v backend\tests` | `PASSED` | 3/3 tests passed in 0.61s |
-| **Frontend Build** | `npm run build` | `PASSED` | Vite production build bundled cleanly in 809ms |
-| **Tailwind Configuration** | Custom Navy/Electric palette | `ACTIVE` | Complete styling with custom glow, blur, and font stacks |
-| **Reactive States** | Loading / Success / Error | `VERIFIED` | Full error handling, retry mechanism, and latency tracker |
-
----
-
-## 6. Next Phase: Phase 2 Roadmap
-
-Once Phase 1 is verified by the user:
-- Candidate Application Form with honeypot fields & submission timing sensors
-- Document parsers: `pdf_parser.py` (pdfplumber) & `docx_parser.py` (python-docx)
-- Text analysis & feature extraction: `ai_analyzer.py`
-- Behavioral bot signal processor: `bot_detector.py`
-- SQLite database schema & repository persistence
+# Frontend lint (oxlint) & production build
+npm --prefix frontend run lint
+npm --prefix frontend run build
+```
